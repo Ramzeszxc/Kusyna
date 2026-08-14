@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kusy HQ | Admin Dashboard</title>
+    <link rel="icon" href="data:;base64,iVBORw0KGgo=">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: { cream: '#FAF8F5', terracotta: '#B05342', gold: '#D2A053', leaf: '#4A6B34', charcoal: '#333333' },
+                    fontFamily: { sans: ['Inter', 'sans-serif'], serif: ['Playfair Display', 'serif'] }
+                }
+            }
+        }
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .skeleton { position: relative; overflow: hidden; background: #eceef1; }
+        .skeleton::after {
+            content: ""; position: absolute; inset: 0; transform: translateX(-100%);
+            background: linear-gradient(90deg, rgba(255,255,255,0) 0, rgba(255,255,255,0.7) 50%, rgba(255,255,255,0) 100%);
+            animation: skeleton-sweep 1.4s infinite;
+        }
+        @keyframes skeleton-sweep { 100% { transform: translateX(100%); } }
+        .skeleton-line { height: 0.75rem; border-radius: 0.375rem; }
+        .typing-dots span { animation: typing-bounce 1.2s infinite; display: inline-block; }
+        .typing-dots span:nth-child(2) { animation-delay: 0.15s; }
+        .typing-dots span:nth-child(3) { animation-delay: 0.3s; }
+        @keyframes typing-bounce { 0%, 60%, 100% { transform: translateY(0); opacity: .5; } 30% { transform: translateY(-3px); opacity: 1; } }
+    </style>
+</head>
+<body class="bg-gray-50 font-sans text-charcoal h-screen overflow-hidden flex">
+
+    <div id="admin-login-page" class="fixed inset-0 bg-charcoal z-50 flex items-center justify-center">
+        <div class="bg-white p-10 rounded-3xl shadow-2xl w-full max-w-md border-t-8 border-terracotta mx-4">
+            <h1 class="text-3xl font-serif font-bold text-terracotta mb-2">Kusy HQ</h1>
+            <p class="text-gray-500 mb-8">Authorized personnel only.</p>
+            <form id="admin-login-form" class="space-y-5">
+                <div><label class="block text-sm font-medium text-gray-700 mb-1">Admin Email</label><input type="email" id="admin-email" required class="w-full border border-gray-300 rounded-xl px-4 py-3 focus:outline-none focus:border-terracotta"></div>
+                <div><label class="block text-sm font-medium text-gray-700 mb-1">Master Password</label><input type="password" id="admin-password" required class="w-full border border-gray-300 rounded-xl px-4 py-3 focus:outline-none focus:border-terracotta"></div>
+                <button type="submit" class="w-full bg-terracotta text-white py-4 rounded-xl font-bold text-lg hover:bg-[#8e4335] shadow-lg">Enter Headquarters</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="admin-dashboard-page" class="hidden w-full h-full flex relative">
+        <div id="admin-sidebar-overlay" class="fixed inset-0 bg-black/50 z-40 hidden md:hidden" onclick="toggleAdminSidebar()"></div>
+        <aside id="admin-sidebar" class="bg-white w-64 border-r border-gray-200 flex flex-col shadow-sm fixed md:relative z-50 h-full transform -translate-x-full md:translate-x-0 transition-transform duration-300 shrink-0">
+            <div class="p-6 border-b border-gray-100 flex justify-between items-center">
+                <div><div class="text-2xl font-serif font-bold text-terracotta">Kusy HQ.</div><span class="text-xs font-bold tracking-widest text-gray-400 uppercase">Management</span></div>
+                <button onclick="toggleAdminSidebar()" class="md:hidden text-gray-500"><svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
+            </div>
+            <nav class="p-4 flex-grow space-y-2">
+                <button onclick="switchAdminView('view-orders')" id="nav-view-orders" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl bg-terracotta/10 text-terracotta font-semibold transition-colors"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path></svg> Live Orders</button>
+                <button onclick="switchAdminView('view-menu-manager')" id="nav-view-menu-manager" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-gray-600 hover:bg-gray-50 font-medium transition-colors"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path></svg> Menu Manager</button>
+                <button onclick="switchAdminView('view-analytics')" id="nav-view-analytics" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-gray-600 hover:bg-gray-50 font-medium transition-colors"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"></path></svg> Analytics & Feedback</button>
+                <button onclick="switchAdminView('view-settings')" id="nav-view-settings" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-gray-600 hover:bg-gray-50 font-medium transition-colors"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg> Store Settings</button>
+            </nav>
+            <div class="p-4 border-t border-gray-100">
+                <button onclick="adminLogout()" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-gray-500 hover:text-red-500 hover:bg-red-50 font-medium transition-colors">Log Out</button>
+            </div>
+        </aside>
+
+        <main class="flex-1 overflow-y-auto relative bg-gray-50">
+            <header class="bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between md:hidden sticky top-0 z-30">
+                <div class="text-xl font-serif font-bold text-terracotta">Kusy HQ.</div>
+                <button onclick="toggleAdminSidebar()" class="text-gray-500"><svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg></button>
+            </header>
+
+            <div class="p-4 sm:p-8">
+                <div id="view-orders" class="max-w-5xl mx-auto pb-20">
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
+                        <h2 class="text-3xl font-bold text-gray-800">Live Orders <span class="text-sm font-medium text-gray-400 ml-2">(Last 7 Days)</span></h2>
+                        <div class="flex items-center gap-2 px-3 py-1 bg-green-100 text-green-700 rounded-full text-xs font-bold uppercase tracking-wider shadow-sm border border-green-200"><span class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span> Live System</div>
+                    </div>
+                    
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+                        <div class="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm"><p class="text-sm text-gray-500 font-medium">Pending Orders</p><h3 class="text-3xl font-bold text-terracotta" id="stat-pending">0</h3></div>
+                        <div class="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm"><p class="text-sm text-gray-500 font-medium">Today's Revenue</p><h3 class="text-3xl font-bold text-leaf" id="stat-revenue">₱0</h3></div>
+                        <div class="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm"><p class="text-sm text-gray-500 font-medium">Completed Today</p><h3 class="text-3xl font-bold text-gray-800" id="stat-completed">0</h3></div>
+                    </div>
+                    
+                    <div class="flex flex-col lg:flex-row justify-between items-center mb-6 gap-4 border-b border-gray-200 pb-4">
+                        <div class="flex overflow-x-auto no-scrollbar gap-2 w-full lg:w-auto">
+                            <button onclick="setOrderFilter('All')" id="filter-All" class="px-4 py-2 font-semibold text-sm border-b-2 border-terracotta text-terracotta whitespace-nowrap">All Orders</button>
+                            <button onclick="setOrderFilter('Active')" id="filter-Active" class="px-4 py-2 font-semibold text-sm border-b-2 border-transparent text-gray-500 hover:text-gray-800 whitespace-nowrap">Active Kitchen</button>
+                            <button onclick="setOrderFilter('Completed')" id="filter-Completed" class="px-4 py-2 font-semibold text-sm border-b-2 border-transparent text-gray-500 hover:text-gray-800 whitespace-nowrap">Completed</button>
+                        </div>
+                        <div class="flex items-center gap-2 w-full lg:w-auto">
+                            <input type="text" id="order-search" oninput="renderOrdersUI()" placeholder="Search ID or Location..." class="border border-gray-300 rounded-lg px-4 py-2 text-sm focus:border-terracotta outline-none w-full sm:w-64">
+                            <button onclick="exportToCSV()" class="bg-gray-100 text-gray-700 px-4 py-2 rounded-lg text-sm font-semibold hover:bg-gray-200 transition-colors shrink-0 flex items-center gap-2 border border-gray-200">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg> Export
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div id="admin-orders-container" class="space-y-6"><p class="text-gray-500 text-center py-10">Loading orders...</p></div>
+                </div>
+
+                <div id="view-menu-manager" class="hidden max-w-5xl mx-auto pb-20">
+                    <div class="flex justify-between items-center mb-8">
+                        <h2 class="text-3xl font-bold text-gray-800">Menu</h2>
+                        <button onclick="openMenuModal()" class="bg-leaf text-white px-4 py-2 sm:px-5 sm:py-2.5 rounded-xl font-semibold shadow-sm hover:bg-[#3d5a2b] transition-colors text-sm sm:text-base">+ Add Dish</button>
+                    </div>
+                    <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-x-auto">
+                        <table class="w-full text-left border-collapse min-w-[600px]">
+                            <thead>
+                                <tr class="bg-gray-50 text-gray-500 text-sm border-b border-gray-200"><th class="p-4 font-medium">Dish Name</th><th class="p-4 font-medium">Category</th><th class="p-4 font-medium">Price</th><th class="p-4 font-medium">Status</th><th class="p-4 font-medium text-right">Actions</th></tr>
+                            </thead>
+                            <tbody id="admin-menu-container" class="divide-y divide-gray-100"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div id="view-analytics" class="hidden max-w-5xl mx-auto pb-20">
+                    <div class="flex justify-between items-center mb-8">
+                        <h2 class="text-3xl font-bold text-gray-800">Customer Feedback</h2>
+                    </div>
+
+                    <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-8 mb-8 text-center flex flex-col items-center justify-center">
+                        <p class="text-gray-500 font-medium uppercase tracking-wider text-sm mb-2">Average Satisfaction Score</p>
+                        <h1 class="text-6xl font-black text-gold mb-2" id="avg-rating-score">0.0</h1>
+                        <div class="flex gap-1 text-gold mb-2" id="avg-rating-stars"></div>
+                        <p class="text-sm text-gray-400">Based on <span id="total-ratings-count">0</span> ratings</p>
+                    </div>
+
+                    <h3 class="text-xl font-bold text-gray-800 mb-4">Recent Compliments & Suggestions</h3>
+                    <div id="feedback-container" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <p class="text-gray-500">No feedback submitted yet.</p>
+                    </div>
+                </div>
+                <div id="view-settings" class="hidden max-w-3xl mx-auto pb-20">
+                    <div class="flex justify-between items-center mb-2">
+                        <h2 class="text-3xl font-bold text-gray-800">Store Settings</h2>
+                    </div>
+                    <p class="text-gray-500 mb-8">Manage delivery fares per barangay — no code changes needed. Updates apply live on the customer storefront.</p>
+
+                    <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+                        <div class="flex justify-between items-center p-4 border-b border-gray-100 bg-gray-50">
+                            <h3 class="font-bold text-gray-700 text-sm uppercase tracking-wider">Barangay Delivery Fares</h3>
+                            <button onclick="openAddBarangayModal()" class="bg-leaf text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-[#3d5a2b] transition-colors">+ Add Barangay</button>
+                        </div>
+                        <div class="max-h-[60vh] overflow-y-auto divide-y divide-gray-100" id="fees-container">
+                            <p class="text-gray-500 text-center py-10">Loading fares...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <div id="barangay-modal" class="fixed inset-0 z-50 flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-300 p-4">
+        <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" onclick="closeAddBarangayModal()"></div>
+        <div class="bg-white w-full max-w-sm mx-auto rounded-3xl p-6 sm:p-8 shadow-2xl relative z-10 transform scale-95 transition-transform duration-300 popup-box">
+            <button onclick="closeAddBarangayModal()" class="absolute top-5 right-5 text-gray-400 hover:text-terracotta"><svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
+            <h2 class="text-xl font-bold text-gray-800 mb-6">Add Barangay</h2>
+            <form id="barangay-form" class="space-y-4">
+                <div><label class="block text-sm font-medium text-gray-700 mb-1">Barangay Name</label><input type="text" id="new-brgy-name" required class="w-full border border-gray-300 rounded-xl px-4 py-2 focus:border-terracotta outline-none"></div>
+                <div><label class="block text-sm font-medium text-gray-700 mb-1">Delivery Fee (₱)</label><input type="number" id="new-brgy-fee" required min="0" step="1" class="w-full border border-gray-300 rounded-xl px-4 py-2 focus:border-terracotta outline-none"></div>
+                <div class="pt-2 flex gap-3"><button type="button" onclick="closeAddBarangayModal()" class="w-1/3 bg-gray-100 text-gray-600 py-3 rounded-xl font-bold hover:bg-gray-200">Cancel</button><button type="submit" class="w-2/3 bg-terracotta text-white py-3 rounded-xl font-bold hover:bg-[#8e4335] shadow-lg">Save</button></div>
+            </form>
+        </div>
+    </div>
+
+    <div id="menu-modal" class="fixed inset-0 z-50 flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-300 p-4">
+        <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" onclick="closeMenuModal()"></div>
+        <div class="bg-white w-full max-w-lg rounded-3xl p-6 sm:p-8 shadow-2xl relative z-10 transform scale-95 transition-transform duration-300 popup-box">
+            <button onclick="closeMenuModal()" class="absolute top-4 sm:top-6 right-4 sm:right-6 text-gray-400 hover:text-terracotta"><svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
+            <h2 class="text-2xl font-bold text-gray-800 mb-6" id="menu-modal-title">Add New Dish</h2>
+            <form id="menu-form" class="space-y-4">
+                <input type="hidden" id="menu-id">
+                <div><label class="block text-sm font-medium text-gray-700 mb-1">Dish Name</label><input type="text" id="menu-name" required class="w-full border border-gray-300 rounded-xl px-4 py-2 focus:border-terracotta outline-none"></div>
+                <div><label class="block text-sm font-medium text-gray-700 mb-1">Category</label><select id="menu-cat" required class="w-full border border-gray-300 rounded-xl px-4 py-2 focus:border-terracotta outline-none bg-white"><option>Classic Ulam</option><option>Pansit & Pasta</option><option>Kusy Donuts</option><option>Desserts</option></select></div>
+                <div>
+                    <div class="flex justify-between items-center mb-1">
+                        <label class="block text-sm font-medium text-gray-700">Portion Sizes & Pricing</label>
+                        <button type="button" onclick="addPricingRow()" class="text-xs font-bold text-leaf hover:underline">+ Add Size</button>
+                    </div>
+                    <div id="pricing-rows" class="space-y-2"></div>
+                    <p class="text-xs text-gray-400 mt-1">Add one row for a single price, or several for Meal Pack / Tub / Tray / Pastry Box options.</p>
+                </div>
+                <div><label class="block text-sm font-medium text-gray-700 mb-1">Image URL</label><input type="text" id="menu-img" required placeholder="https://..." class="w-full border border-gray-300 rounded-xl px-4 py-2 focus:border-terracotta outline-none"></div>
+                <div><label class="block text-sm font-medium text-gray-700 mb-1">Description</label><textarea id="menu-desc" rows="2" required class="w-full border border-gray-300 rounded-xl px-4 py-2 focus:border-terracotta outline-none"></textarea></div>
+                <div><label class="block text-sm font-medium text-gray-700 mb-1">Status</label><select id="menu-status" class="w-full border border-gray-300 rounded-xl px-4 py-2 focus:border-terracotta outline-none bg-white"><option value="available">Available</option><option value="sold_out">Sold Out</option></select></div>
+                <div class="pt-4 flex gap-3"><button type="button" onclick="closeMenuModal()" class="w-1/3 bg-gray-100 text-gray-600 py-3 rounded-xl font-bold hover:bg-gray-200">Cancel</button><button type="submit" class="w-2/3 bg-terracotta text-white py-3 rounded-xl font-bold hover:bg-[#8e4335] shadow-lg">Save Dish</button></div>
+            </form>
+        </div>
+    </div>
+
+    <div id="admin-chat-modal" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center opacity-0 pointer-events-none transition-opacity duration-300 p-4">
+        <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" onclick="closeAdminChat()"></div>
+        <div class="bg-white w-full sm:max-w-md h-[80vh] sm:h-[600px] rounded-[2rem] shadow-2xl relative z-10 flex flex-col overflow-hidden transform scale-95 transition-transform duration-300 popup-box">
+            <div class="bg-charcoal p-4 text-white flex justify-between items-center shrink-0">
+                <div><h3 class="font-bold text-lg font-serif">Customer Chat</h3><p class="text-xs text-white/80" id="admin-chat-ref">Order #12345</p></div>
+                <button onclick="closeAdminChat()" class="text-white hover:text-terracotta"><svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
+            </div>
+            <div id="admin-chat-messages" class="flex-grow p-4 overflow-y-auto bg-gray-50 space-y-3 flex flex-col"></div>
+            <div id="admin-typing-indicator" class="hidden px-4 pb-1 text-xs text-gray-400 italic flex items-center gap-1">Customer is typing<span class="typing-dots ml-1"><span>.</span><span>.</span><span>.</span></span></div>
+            <form id="admin-chat-form" class="p-4 bg-white border-t border-gray-100 flex gap-2 shrink-0">
+                <input type="text" id="admin-chat-input" required placeholder="Reply as Kusy HQ..." class="flex-grow border border-gray-300 rounded-full px-4 py-2 focus:outline-none focus:border-terracotta">
+                <button type="submit" class="bg-terracotta text-white w-10 h-10 rounded-full flex items-center justify-center hover:bg-[#8e4335] shrink-0"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"></path></svg></button>
+            </form>
+        </div>
+    </div>
+
+    <div id="image-modal" class="fixed inset-0 z-[60] flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-300 p-4">
+        <div class="absolute inset-0 bg-black/80 backdrop-blur-sm" onclick="closeImageModal()"></div>
+        <img id="enlarged-proof" src="" class="relative z-10 max-h-[90vh] max-w-full rounded-lg shadow-2xl">
+        <button onclick="closeImageModal()" class="absolute top-6 right-6 text-white hover:text-terracotta z-20"><svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
+    </div>
+
+    <script>
+        const supabaseUrl = 'https://rqsdsrxguxnoqpdttqek.supabase.co';
+        const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJxc2RzcnhndXhub3FwZHR0cWVrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgwNTU3NzEsImV4cCI6MjA5MzYzMTc3MX0.wu2ylk7hcC4r0UGWIskOy17aeTb2oNaq-BRuTs7cP_8';
+        const db = window.supabase.createClient(supabaseUrl, supabaseKey);
+
+        let adminMenus = []; let adminOrders = []; let adminRealtimeChannel = null; let currentOrderFilter = 'All';
+
+        function requestNotificationPermission() { if ("Notification" in window && Notification.permission !== "denied") { Notification.requestPermission(); } }
+        function triggerNotification(title, body) { if ("Notification" in window && Notification.permission === "granted") { new Notification(title, { body: body }); } }
+        function playDingSound() {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator(); const gain = ctx.createGain();
+                osc.connect(gain); gain.connect(ctx.destination); osc.type = 'sine';
+                osc.frequency.setValueAtTime(880, ctx.currentTime);
+                gain.gain.setValueAtTime(0.1, ctx.currentTime); gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.5);
+                osc.start(); osc.stop(ctx.currentTime + 0.5);
+            } catch (e) { }
+        }
+
+        window.onload = async () => {
+            const { data: { session } } = await db.auth.getSession();
+            if (!session) { window.location.href = 'index.html'; return; }
+            const { data: profile } = await db.from('profiles').select('role').eq('id', session.user.id).single();
+
+            if (profile && profile.role === 'admin') {
+                document.getElementById('admin-login-page').classList.add('hidden'); document.getElementById('admin-dashboard-page').classList.remove('hidden');
+                requestNotificationPermission(); fetchAdminOrders(); fetchAdminMenus(); fetchAdminFees(); setupAdminRealtime(); 
+            } else {
+                alert("Unauthorized Access. Kusy HQ personnel only."); await db.auth.signOut(); window.location.href = 'index.html';
+            }
+        };
+
+        function toggleAdminSidebar() {
+            const sidebar = document.getElementById('admin-sidebar'); const overlay = document.getElementById('admin-sidebar-overlay');
+            if (sidebar.classList.contains('-translate-x-full')) { sidebar.classList.remove('-translate-x-full'); overlay.classList.remove('hidden'); } 
+            else { sidebar.classList.add('-translate-x-full'); overlay.classList.add('hidden'); }
+        }
+
+        document.getElementById('admin-login-form').addEventListener('submit', async (e) => {
+            e.preventDefault(); const email = document.getElementById('admin-email').value; const password = document.getElementById('admin-password').value;
+            const btn = e.target.querySelector('button'); btn.innerText = "Authenticating...";
+            try { const { error } = await db.auth.signInWithPassword({ email, password }); if (error) throw error; window.location.reload(); } 
+            catch (err) { alert("Access Denied: Invalid credentials."); btn.innerText = "Enter Headquarters"; }
+        });
+
+        async function adminLogout() { await db.auth.signOut(); if(adminRealtimeChannel) db.removeChannel(adminRealtimeChannel); window.location.href = 'index.html'; }
+
+        function setupAdminRealtime() {
+            if (adminRealtimeChannel) return;
+            adminRealtimeChannel = db.channel('admin-live-feed')
+                .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'bookings' }, payload => {
+                    playDingSound(); triggerNotification("New Order Received!", `₱${payload.new.total_amount} order requires validation.`); fetchAdminOrders(); 
+                })
+                .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'bookings' }, payload => { fetchAdminOrders(); })
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'menus' }, payload => { fetchAdminMenus(); })
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'delivery_areas' }, payload => { fetchAdminFees(); })
+                .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'order_messages' }, payload => {
+                    if(payload.new.sender_role === 'customer') {
+                        playDingSound(); triggerNotification("New Customer Message", `Check chat for Order #${payload.new.booking_id.split('-')[0].toUpperCase()}`);
+                    }
+                    const modal = document.getElementById('admin-chat-modal');
+                    const chatOpen = modal && !modal.classList.contains('opacity-0') && !modal.classList.contains('pointer-events-none');
+                    if (currentAdminChatBookingId === payload.new.booking_id && chatOpen) {
+                        adminLoadMessages();
+                    }
+                    fetchAdminOrders(); 
+                }).subscribe();
+        }
+
+        function switchAdminView(viewId) {
+            ['view-orders', 'view-menu-manager', 'view-analytics', 'view-settings'].forEach(id => {
+                document.getElementById(id).classList.add('hidden'); document.getElementById('nav-' + id).classList.replace('bg-terracotta/10', 'hover:bg-gray-50'); document.getElementById('nav-' + id).classList.replace('text-terracotta', 'text-gray-600');
+            });
+            document.getElementById(viewId).classList.remove('hidden'); document.getElementById('nav-' + viewId).classList.replace('hover:bg-gray-50', 'bg-terracotta/10'); document.getElementById('nav-' + viewId).classList.replace('text-gray-600', 'text-terracotta');
+            if(window.innerWidth < 768) toggleAdminSidebar();
+        }
+
+        function setOrderFilter(filter) {
+            currentOrderFilter = filter;
+            ['All', 'Active', 'Completed'].forEach(tab => {
+                const el = document.getElementById(`filter-${tab}`);
+                if (tab === filter) el.className = "px-4 py-2 font-semibold text-sm border-b-2 border-terracotta text-terracotta whitespace-nowrap";
+                else el.className = "px-4 py-2 font-semibold text-sm border-b-2 border-transparent text-gray-500 hover:text-gray-800 whitespace-nowrap";
+            });
+            renderOrdersUI(); 
+        }
+
+function renderOrdersSkeleton() {
+            const container = document.getElementById('admin-orders-container'); if (!container) return;
+            container.innerHTML = Array.from({ length: 3 }).map(() => `
+                <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-200 space-y-3">
+                    <div class="skeleton skeleton-line w-1/2"></div>
+                    <div class="skeleton skeleton-line w-1/3"></div>
+                    <div class="skeleton skeleton-line w-full h-16"></div>
+                </div>
+            `).join('');
+        }
+
+        async function fetchAdminOrders() {
+            if (adminOrders.length === 0) renderOrdersSkeleton();
+
+            // Flat fetch (no reliance on nested FK relationships being configured)
+            const { data: bookingsData, error: bookingsError } = await db
+                .from('bookings')
+                .select('id, user_id, target_date, order_type, delivery_address, total_amount, status, created_at, updated_at, rating, feedback')
+                .order('created_at', { ascending: false });
+
+            if (bookingsError) {
+                console.error('Fetch failed:', bookingsError);
+                alert("Database Error fetching Orders: " + (bookingsError.message || JSON.stringify(bookingsError)));
+                return;
+            }
+
+            const bookingIds = (bookingsData || []).map(b => b.id);
+
+            const { data: profilesData } = await db.from('profiles').select('id, first_name, family_name, phone_number');
+
+            // Explicit fetches by booking_id
+            const { data: paymentsData } = await db
+                .from('payments')
+                .select('booking_id, proof_img_url')
+                .in('booking_id', bookingIds);
+
+            const { data: messagesData } = await db
+                .from('order_messages')
+                .select('booking_id, id, sender_role, is_read')
+                .in('booking_id', bookingIds);
+
+            const { data: bookingItemsData } = await db
+                .from('booking_items')
+                .select('booking_id, quantity, price_at_time, size_label, menus (name, image_url)')
+                .in('booking_id', bookingIds);
+
+            const paymentsByBookingId = {};
+            (paymentsData || []).forEach(p => {
+                if (!paymentsByBookingId[p.booking_id]) paymentsByBookingId[p.booking_id] = [];
+                paymentsByBookingId[p.booking_id].push(p);
+            });
+
+            const messagesByBookingId = {};
+            (messagesData || []).forEach(m => {
+                if (!messagesByBookingId[m.booking_id]) messagesByBookingId[m.booking_id] = [];
+                messagesByBookingId[m.booking_id].push(m);
+            });
+
+            const itemsByBookingId = {};
+            (bookingItemsData || []).forEach(bi => {
+                if (!itemsByBookingId[bi.booking_id]) itemsByBookingId[bi.booking_id] = [];
+                itemsByBookingId[bi.booking_id].push(bi);
+            });
+
+            adminOrders = (bookingsData || []).map(o => {
+                const profile = profilesData ? profilesData.find(p => p.id === o.user_id) : null;
+                return {
+                    ...o,
+                    profiles: profile,
+                    payments: paymentsByBookingId[o.id] || [],
+                    order_messages: messagesByBookingId[o.id] || [],
+                    booking_items: (itemsByBookingId[o.id] || []).map(x => ({
+                        quantity: x.quantity,
+                        price_at_time: x.price_at_time,
+                        size_label: x.size_label,
+                        menus: x.menus || { name: 'Unknown', image_url: '' }
+                    }))
+                };
+            });
+
+            renderOrdersUI();
+            renderAnalyticsUI();
+        }
+
+ function renderOrdersUI() {
+            const container = document.getElementById('admin-orders-container');
+            let todayRevenue = 0; let pendingCount = 0; let completedToday = 0;
+            const nowPht = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Manila" }));
+            const todayStr = nowPht.toDateString();
+
+            adminOrders.forEach(o => {
+                const orderPht = new Date(new Date(o.created_at).toLocaleString("en-US", { timeZone: "Asia/Manila" }));
+                if(o.status === 'Pending Validation') pendingCount++;
+                if(o.status === 'Completed' && orderPht.toDateString() === todayStr) completedToday++;
+                if(o.status !== 'Canceled' && o.status !== 'Pending Validation' && orderPht.toDateString() === todayStr) todayRevenue += Number(o.total_amount);
+            });
+
+            document.getElementById('stat-pending').innerText = pendingCount;
+            document.getElementById('stat-revenue').innerText = `₱${todayRevenue}`;
+            document.getElementById('stat-completed').innerText = completedToday;
+
+            const searchQuery = document.getElementById('order-search').value.toLowerCase();
+            let filteredOrders = adminOrders;
+            
+            if (currentOrderFilter === 'Active') { filteredOrders = filteredOrders.filter(o => o.status !== 'Completed' && o.status !== 'Canceled'); } 
+            else if (currentOrderFilter === 'Completed') { filteredOrders = filteredOrders.filter(o => o.status === 'Completed' || o.status === 'Canceled'); }
+
+            if (searchQuery) {
+                filteredOrders = filteredOrders.filter(o => {
+                    const shortId = o.id.split('-')[0].toLowerCase(); const address = (o.delivery_address || '').toLowerCase();
+                    return shortId.includes(searchQuery) || address.includes(searchQuery);
+                });
+            }
+
+            if(filteredOrders.length === 0) { container.innerHTML = `<p class="text-gray-500 text-center py-10">No ${currentOrderFilter !== 'All' ? currentOrderFilter : ''} orders found.</p>`; return; }
+
+            container.innerHTML = filteredOrders.map(order => {
+                const shortId = order.id.split('-')[0].toUpperCase();
+                const targetStr = new Date(order.target_date).toLocaleString("en-US", { timeZone: "Asia/Manila" });
+                const itemsList = order.booking_items ? order.booking_items.map(bi => `${bi.quantity}x ${bi.menus ? bi.menus.name : 'Unknown Item'}`).join(', ') : '';
+                
+                // Robustly extract GCash Proof
+                let proofUrl = null;
+                if (Array.isArray(order.payments) && order.payments.length > 0) {
+                    // pick the first non-empty proof
+                    const firstWithProof = order.payments.find(p => p && p.proof_img_url);
+                    proofUrl = firstWithProof ? firstWithProof.proof_img_url : null;
+                } else if (order.payments && !Array.isArray(order.payments)) {
+                    proofUrl = order.payments.proof_img_url || null;
+                }
+                if (typeof proofUrl === 'string' && proofUrl.trim() === '') proofUrl = null;
+
+                const isCanceled = order.status === 'Canceled';
+                
+                const customerName = order.profiles ? `${order.profiles.first_name} ${order.profiles.family_name}` : 'Unknown Customer';
+                const customerPhone = order.profiles?.phone_number ? order.profiles.phone_number : 'No Phone Provided';
+                
+                let addressStr = order.delivery_address || 'Pick-up'; let notesStr = ''; let feeStr = '';
+                
+                if (addressStr.includes('| Notes:')) { const parts = addressStr.split('| Notes:'); addressStr = parts[0].trim(); notesStr = parts[1].trim(); }
+                if (addressStr.includes('| Del. Fee:')) { const parts = addressStr.split('| Del. Fee:'); addressStr = parts[0].trim(); feeStr = parts[1].trim(); }
+                
+                let statusColor = "bg-gray-100 text-gray-600";
+                if(order.status === 'Preparing') statusColor = "bg-yellow-100 text-yellow-700";
+                if(order.status === 'Ready / Out for Delivery') statusColor = "bg-blue-100 text-blue-700";
+                if(order.status === 'Completed') statusColor = "bg-green-100 text-green-700";
+                if(isCanceled) statusColor = "bg-red-100 text-red-700";
+
+                const unreadMessages = order.order_messages ? order.order_messages.filter(m => m.sender_role === 'customer' && m.is_read === false).length : 0;
+
+                return `
+                    <div class="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-gray-200 ${isCanceled ? 'opacity-60' : ''}">
+                        <div class="flex flex-col sm:flex-row justify-between sm:items-start mb-4 pb-4 border-b border-gray-100 gap-4">
+                            <div class="flex-grow">
+                                <h3 class="font-bold text-lg sm:text-xl text-gray-800 ${isCanceled ? 'line-through' : ''}">Order #${shortId} — ${customerName}</h3>
+                                <p class="text-xs sm:text-sm text-gray-500 mt-1">📞 ${customerPhone} • Target: ${targetStr} • <strong>${order.order_type}</strong></p>
+                                ${addressStr !== 'Pick-up' ? `<p class="text-xs sm:text-sm text-terracotta mt-1">📍 ${addressStr}</p>` : ''}
+                                ${notesStr ? `<p class="text-xs sm:text-sm text-yellow-600 font-bold mt-1">📝 Notes: ${notesStr}</p>` : ''}
+                            </div>
+                            
+                            <div class="shrink-0 flex flex-col items-center sm:items-end">
+                                <span class="px-3 py-1 rounded-full text-[10px] sm:text-xs font-bold uppercase tracking-wider ${statusColor} mb-2">${order.status || 'Pending Validation'}</span>
+                                ${proofUrl ? `
+                                    <div class="relative group cursor-pointer" onclick="viewImage('${proofUrl}')">
+                                        <img src="${proofUrl}" class="w-20 h-20 sm:w-24 sm:h-24 object-cover rounded-xl border-2 border-gray-100 hover:border-terracotta transition-all shadow-sm">
+                                        <div class="absolute inset-0 bg-black/20 group-hover:bg-transparent rounded-xl flex items-center justify-center transition-colors">
+                                            <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7"></path></svg>
+                                        </div>
+                                    </div>
+                                ` : '<div class="w-20 h-20 bg-gray-50 rounded-xl flex items-center justify-center text-[10px] text-red-400 border border-dashed border-gray-200">No Proof</div>'}
+                            </div>
+                        </div>
+                        
+                        <div class="mb-4"><p class="text-xs sm:text-sm text-gray-700 font-medium">Items:</p><p class="text-xs sm:text-sm text-gray-500">${itemsList}</p></div>
+                        <div class="flex justify-between items-center gap-4">
+                            <h4 class="font-bold text-xl sm:text-2xl text-terracotta">₱${order.total_amount}</h4>
+                            <div class="flex flex-wrap items-center gap-2">
+                                ${!isCanceled ? `
+                                    <select onchange="updateOrderStatus('${order.id}', this.value)" class="border border-gray-300 rounded-lg px-3 py-2 text-sm font-medium text-gray-700 bg-gray-50 focus:border-terracotta outline-none">
+                                        <option disabled ${!order.status ? 'selected' : ''}>Change Status...</option>
+                                        <option value="Pending Validation" ${order.status === 'Pending Validation' ? 'selected' : ''}>Pending Validation</option>
+                                        <option value="Preparing" ${order.status === 'Preparing' ? 'selected' : ''}>Preparing</option>
+                                        <option value="Ready / Out for Delivery" ${order.status === 'Ready / Out for Delivery' ? 'selected' : ''}>Ready / Out for Delivery</option>
+                                        <option value="Completed" ${order.status === 'Completed' ? 'selected' : ''}>Completed</option>
+                                        <option value="Canceled" ${order.status === 'Canceled' ? 'selected' : ''}>Cancel Order</option>
+                                    </select>
+                                ` : ''}
+                                <button onclick="adminOpenChat('${order.id}')" class="relative px-4 py-2 bg-charcoal text-white rounded-lg text-sm font-semibold hover:bg-black flex items-center justify-center gap-2">
+                                    Support Chat
+                                    ${unreadMessages > 0 ? `<span class="absolute -top-2 -right-2 bg-red-500 text-white text-xs font-bold w-5 h-5 rounded-full flex items-center justify-center animate-bounce shadow-lg">${unreadMessages}</span>` : ''}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        async function updateOrderStatus(bookingId, newStatus) {
+            const { error } = await db.from('bookings').update({ status: newStatus, updated_at: new Date().toISOString() }).eq('id', bookingId);
+            if (error) alert('Failed to update status: ' + (error.message || error));
+        }
+
+        function exportToCSV() {
+            let csvContent = "data:text/csv;charset=utf-8,Order ID,Customer Name,Phone,Date,Type,Total,Status,Rating,Feedback,Address,Notes\n";
+            adminOrders.forEach(o => {
+                const shortId = o.id.split('-')[0].toUpperCase();
+                const customerName = o.profiles ? `${o.profiles.first_name} ${o.profiles.family_name}` : 'Unknown';
+                const phone = o.profiles?.phone_number || 'N/A';
+                const date = new Date(o.created_at).toLocaleString("en-US", { timeZone: "Asia/Manila" }).replace(/,/g, '');
+                let addressStr = o.delivery_address || 'Pickup'; let notesStr = 'None';
+                if (addressStr.includes('| Notes:')) { const parts = addressStr.split('| Notes:'); addressStr = parts[0].trim(); notesStr = parts[1].trim(); }
+                const cleanFeedback = o.feedback ? o.feedback.replace(/,/g, ' ').replace(/\n/g, ' ') : '';
+                
+                csvContent += `"${shortId}","${customerName}","${phone}","${date}","${o.order_type}","${o.total_amount}","${o.status}","${o.rating || ''}","${cleanFeedback}","${addressStr}","${notesStr}"\n`;
+            });
+            const encodedUri = encodeURI(csvContent); const link = document.createElement("a"); link.setAttribute("href", encodedUri);
+            link.setAttribute("download", `Kusy_Orders_${new Date().toLocaleDateString()}.csv`); document.body.appendChild(link); link.click(); document.body.removeChild(link);
+        }
+
+        function renderAnalyticsUI() {
+            const ratedOrders = adminOrders.filter(o => o.rating > 0);
+            const container = document.getElementById('feedback-container');
+
+            if(ratedOrders.length === 0) {
+                document.getElementById('avg-rating-score').innerText = "0.0"; document.getElementById('total-ratings-count').innerText = "0";
+                document.getElementById('avg-rating-stars').innerHTML = '<span class="text-gray-300">★★★★★</span>';
+                container.innerHTML = '<p class="text-gray-500 col-span-2">No feedback submitted yet.</p>'; return;
+            }
+
+            const totalScore = ratedOrders.reduce((sum, o) => sum + o.rating, 0); const avgScore = (totalScore / ratedOrders.length).toFixed(1);
+            document.getElementById('avg-rating-score').innerText = avgScore; document.getElementById('total-ratings-count').innerText = ratedOrders.length;
+            
+            let starsHtml = ''; for(let i=1; i<=5; i++) { starsHtml += `<span class="${i <= Math.round(avgScore) ? 'text-gold' : 'text-gray-300'} text-2xl">★</span>`; }
+            document.getElementById('avg-rating-stars').innerHTML = starsHtml;
+
+            container.innerHTML = ratedOrders.map(order => {
+                const customerName = order.profiles ? `${order.profiles.first_name} ${order.profiles.family_name}` : 'Unknown';
+                let starDisplay = ''; for(let i=1; i<=5; i++) { starDisplay += `<span class="${i <= order.rating ? 'text-gold' : 'text-gray-300'}">★</span>`; }
+                
+                return `<div class="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm"><div class="flex justify-between items-center mb-2"><h4 class="font-bold text-gray-800">${customerName}</h4><span class="text-sm">${starDisplay}</span></div><p class="text-sm text-gray-600 italic">"${order.feedback || 'No written feedback provided.'}"</p><p class="text-xs text-gray-400 mt-3">Order #${order.id.split('-')[0].toUpperCase()}</p></div>`;
+            }).join('');
+        }
+
+        function renderMenuTableSkeleton() {
+            const tbody = document.getElementById('admin-menu-container'); if (!tbody) return;
+            tbody.innerHTML = Array.from({ length: 4 }).map(() => `
+                <tr><td class="p-4" colspan="5"><div class="skeleton skeleton-line w-full"></div></td></tr>
+            `).join('');
+        }
+
+        async function fetchAdminMenus() {
+            if (adminMenus.length === 0) renderMenuTableSkeleton();
+            const { data, error } = await db.from('menus').select('*').order('id', { ascending: true });
+            if (error) return console.error(error); adminMenus = data;
+            const tbody = document.getElementById('admin-menu-container');
+            
+            tbody.innerHTML = adminMenus.map(item => {
+                const options = Array.isArray(item.pricing_options) && item.pricing_options.length > 0 ? item.pricing_options : [{ label: 'Regular', price: item.price }];
+                const priceDisplay = options.length > 1
+                    ? `₱${Math.min(...options.map(o => Number(o.price)))}–₱${Math.max(...options.map(o => Number(o.price)))} <span class="text-gray-400 font-normal">(${options.length} sizes)</span>`
+                    : `₱${options[0].price}`;
+                return `
+                <tr class="hover:bg-gray-50 transition-colors ${item.is_available !== false ? '' : 'opacity-50 grayscale'}">
+                    <td class="p-3 sm:p-4 flex items-center gap-2 sm:gap-3"><img src="${item.image_url}" class="w-8 h-8 sm:w-10 sm:h-10 rounded object-cover"><span class="font-bold text-gray-800 text-xs sm:text-sm">${item.name}</span></td>
+                    <td class="p-3 sm:p-4 text-xs sm:text-sm text-gray-600">${item.category}</td>
+                    <td class="p-3 sm:p-4 text-xs sm:text-sm font-bold text-terracotta">${priceDisplay}</td>
+                    <td class="p-3 sm:p-4"><span class="px-2 py-1 text-[10px] sm:text-xs font-bold rounded ${item.is_available !== false ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}">${item.is_available !== false ? 'Available' : 'Sold Out'}</span></td>
+                    <td class="p-3 sm:p-4 text-right space-x-2"><button onclick="editMenu('${item.id}')" class="text-xs sm:text-sm font-semibold text-blue-600 hover:underline">Edit</button><button onclick="toggleAvailability('${item.id}', ${item.is_available === false})" class="text-xs sm:text-sm font-semibold ${item.is_available !== false ? 'text-red-600' : 'text-green-600'} hover:underline">${item.is_available !== false ? 'Hide' : 'Show'}</button></td>
+                </tr>
+            `}).join('');
+        }
+
+        // ---- Dynamic pricing rows (JSONB pricing_options) ----
+        function addPricingRow(label = '', price = '') {
+            const rows = document.getElementById('pricing-rows');
+            const row = document.createElement('div');
+            row.className = 'flex gap-2 items-center pricing-row';
+            row.innerHTML = `
+                <input type="text" placeholder="Size label (e.g. Meal Pack)" class="pricing-label flex-grow border border-gray-300 rounded-lg px-3 py-2 text-sm focus:border-terracotta outline-none" value="${label.replace(/"/g, '&quot;')}" required>
+                <input type="number" placeholder="Price" min="0" step="1" class="pricing-price w-24 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:border-terracotta outline-none" value="${price}" required>
+                <button type="button" onclick="this.closest('.pricing-row').remove()" class="text-gray-400 hover:text-red-500 shrink-0" title="Remove size"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
+            `;
+            rows.appendChild(row);
+        }
+
+        function collectPricingOptions() {
+            return Array.from(document.querySelectorAll('#pricing-rows .pricing-row')).map(row => ({
+                label: row.querySelector('.pricing-label').value.trim(),
+                price: parseFloat(row.querySelector('.pricing-price').value)
+            })).filter(o => o.label && !isNaN(o.price));
+        }
+
+        function openMenuModal() { document.getElementById('menu-form').reset(); document.getElementById('menu-id').value = ''; document.getElementById('menu-status').value = 'available'; document.getElementById('menu-modal-title').innerText = "Add New Dish"; document.getElementById('pricing-rows').innerHTML = ''; addPricingRow(); const modal = document.getElementById('menu-modal'); modal.classList.remove('opacity-0', 'pointer-events-none'); modal.querySelector('.popup-box').classList.remove('scale-95'); modal.querySelector('.popup-box').classList.add('scale-100'); }
+        function closeMenuModal() { const modal = document.getElementById('menu-modal'); modal.classList.add('opacity-0', 'pointer-events-none'); modal.querySelector('.popup-box').classList.remove('scale-100'); modal.querySelector('.popup-box').classList.add('scale-95'); }
+        
+        function editMenu(id) { 
+            const item = adminMenus.find(m => String(m.id) === String(id)); 
+            if(!item) return; 
+            document.getElementById('menu-id').value = item.id; 
+            document.getElementById('menu-name').value = item.name; 
+            document.getElementById('menu-cat').value = item.category; 
+            document.getElementById('menu-img').value = item.image_url; 
+            document.getElementById('menu-desc').value = item.description || ''; 
+            document.getElementById('menu-status').value = item.is_available !== false ? 'available' : 'sold_out'; 
+
+            const rowsContainer = document.getElementById('pricing-rows'); rowsContainer.innerHTML = '';
+            const options = Array.isArray(item.pricing_options) && item.pricing_options.length > 0 ? item.pricing_options : [{ label: 'Regular', price: item.price }];
+            options.forEach(opt => addPricingRow(opt.label, opt.price));
+
+            document.getElementById('menu-modal-title').innerText = "Edit Dish"; 
+            const modal = document.getElementById('menu-modal'); 
+            modal.classList.remove('opacity-0', 'pointer-events-none'); 
+            modal.querySelector('.popup-box').classList.remove('scale-95'); 
+            modal.querySelector('.popup-box').classList.add('scale-100'); 
+        }
+
+        document.getElementById('menu-form').addEventListener('submit', async (e) => {
+            e.preventDefault(); const id = document.getElementById('menu-id').value;
+            const pricingOptions = collectPricingOptions();
+            if (pricingOptions.length === 0) return alert('Please add at least one size and price.');
+            const payload = { 
+                name: document.getElementById('menu-name').value, 
+                category: document.getElementById('menu-cat').value, 
+                price: pricingOptions[0].price, // kept in sync for backward compatibility / "starting from" display
+                pricing_options: pricingOptions,
+                image_url: document.getElementById('menu-img').value, 
+                description: document.getElementById('menu-desc').value, 
+                is_available: document.getElementById('menu-status').value === 'available', 
+            };
+            const btn = e.target.querySelector('button[type="submit"]'); btn.innerText = "Saving...";
+            try {
+                if (id) { const { error } = await db.from('menus').update(payload).eq('id', id); if (error) throw error; } 
+                else { const { error } = await db.from('menus').insert([payload]); if (error) throw error; }
+                closeMenuModal(); fetchAdminMenus();
+            } catch (err) { alert('Error saving dish: ' + (err.message || err)); } finally { btn.innerText = "Save Dish"; }
+        });
+
+        async function toggleAvailability(id, makeAvailable) { await db.from('menus').update({ is_available: makeAvailable }).eq('id', id); fetchAdminMenus(); }
+
+        // ==========================================
+        // STORE SETTINGS — DYNAMIC BARANGAY DELIVERY FARES
+        // ==========================================
+        let adminFees = [];
+
+        async function fetchAdminFees() {
+            const { data, error } = await db.from('delivery_areas').select('*').order('barangay_name', { ascending: true });
+            if (error) {
+                console.error('fetchAdminFees failed:', error);
+                const container = document.getElementById('fees-container');
+                if (container) {
+                    container.innerHTML = `
+                        <div class="p-4 border border-red-200 bg-red-50 rounded-xl text-sm text-red-700">
+                            <div class="font-bold mb-1">Delivery fares not available</div>
+                            <div class="text-xs">${error.message || String(error)}</div>
+                            <div class="text-xs mt-2">Expected table: <span class="font-mono">public.delivery_areas</span></div>
+                            <div class="text-xs mt-2">Expected columns: <span class="font-mono">barangay_name</span>, <span class="font-mono">fee</span>, <span class="font-mono">is_active</span></div>
+                        </div>
+
+                    `;
+                }
+                return;
+            }
+            adminFees = data || [];
+            renderFeesUI();
+        }
+
+        function renderFeesUI() {
+            const container = document.getElementById('fees-container'); if (!container) return;
+            if (adminFees.length === 0) { container.innerHTML = '<p class="text-gray-500 text-center py-10">No barangays yet. Click "+ Add Barangay" to start.</p>'; return; }
+            container.innerHTML = adminFees.map(row => `
+                <div class="flex items-center justify-between gap-3 px-4 py-3">
+                    <span class="font-medium text-gray-700 text-sm">${row.barangay_name}</span>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <span class="text-gray-400 text-sm">₱</span>
+                        <input type="number" min="0" step="1" value="${row.fee}" id="fee-input-${row.barangay_name.replace(/[^a-zA-Z0-9]/g, '')}"
+                            class="w-20 border border-gray-300 rounded-lg px-2 py-1.5 text-sm text-right focus:border-terracotta outline-none">
+                        <button onclick="saveFee('${row.barangay_name.replace(/'/g, "\\'")}')" class="text-xs font-semibold text-leaf hover:underline">Save</button>
+                        <button onclick="deleteFee('${row.barangay_name.replace(/'/g, "\\'")}')" class="text-xs font-semibold text-red-500 hover:underline">Remove</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function saveFee(barangayName) {
+            const safeId = barangayName.replace(/[^a-zA-Z0-9]/g, '');
+            const input = document.getElementById(`fee-input-${safeId}`);
+            const newFee = parseFloat(input.value);
+            if (isNaN(newFee) || newFee < 0) return alert('Please enter a valid fee amount.');
+            // delivery_areas columns: barangay_name, fee, is_active
+            const { error } = await db
+                .from('delivery_areas')
+                .update({ fee: newFee, updated_at: new Date().toISOString() })
+                .eq('barangay_name', barangayName);
+            if (error) alert('Failed to save fee: ' + error.message); else fetchAdminFees();
+        }
+
+
+        async function deleteFee(barangayName) {
+            if (!confirm(`Remove ${barangayName} from the delivery list? Customers won't be able to select it anymore.`)) return;
+            const { error } = await db.from('delivery_areas').delete().eq('barangay_name', barangayName);
+            if (error) alert('Failed to remove barangay: ' + error.message); else fetchAdminFees();
+        }
+
+
+        function openAddBarangayModal() {
+            document.getElementById('barangay-form').reset();
+            const modal = document.getElementById('barangay-modal'); const box = modal.querySelector('.popup-box');
+            modal.classList.remove('opacity-0', 'pointer-events-none'); box.classList.remove('scale-95'); box.classList.add('scale-100');
+        }
+        function closeAddBarangayModal() {
+            const modal = document.getElementById('barangay-modal'); const box = modal.querySelector('.popup-box');
+            modal.classList.add('opacity-0', 'pointer-events-none'); box.classList.remove('scale-100'); box.classList.add('scale-95');
+        }
+
+        document.getElementById('barangay-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const name = document.getElementById('new-brgy-name').value.trim();
+            const fee = parseFloat(document.getElementById('new-brgy-fee').value);
+            if (!name || isNaN(fee) || fee < 0) return alert('Please fill out a valid barangay name and fee.');
+            // delivery_areas columns: barangay_name, fee, is_active
+            const { error } = await db.from('delivery_areas').upsert([{ barangay_name: name, fee, is_active: true }]);
+
+            if (error) alert('Failed to add barangay: ' + error.message); else { closeAddBarangayModal(); fetchAdminFees(); }
+        });
+
+        let currentAdminChatBookingId = null;
+        function closeAdminChat() { const modal = document.getElementById('admin-chat-modal'); modal.classList.add('opacity-0', 'pointer-events-none'); modal.querySelector('.popup-box').classList.remove('scale-100'); modal.querySelector('.popup-box').classList.add('scale-95'); currentAdminChatBookingId = null; }
+
+        let adminTypingPresenceChannel = null; let adminTypingTimeout = null;
+
+        async function adminOpenChat(bookingId) {
+            currentAdminChatBookingId = bookingId; 
+            const order = adminOrders.find(o => o.id === bookingId);
+            const shortId = order.id.split('-')[0].toUpperCase();
+            const customerName = order.profiles ? `${order.profiles.first_name} ${order.profiles.family_name}` : 'Unknown Customer';
+            
+            document.getElementById('admin-chat-ref').innerText = `Order #${shortId} — ${customerName}`;
+            const modal = document.getElementById('admin-chat-modal'); 
+            modal.classList.remove('opacity-0', 'pointer-events-none'); 
+            modal.querySelector('.popup-box').classList.remove('scale-95'); 
+            modal.querySelector('.popup-box').classList.add('scale-100');
+            adminLoadMessages();
+            setupAdminTypingPresence(bookingId);
+        }
+
+        // "Customer is typing..." indicator — same presence channel the storefront joins.
+        function setupAdminTypingPresence(bookingId) {
+            if (adminTypingPresenceChannel) { db.removeChannel(adminTypingPresenceChannel); adminTypingPresenceChannel = null; }
+            adminTypingPresenceChannel = db.channel(`typing-${bookingId}`, { config: { presence: { key: 'admin' } } });
+            adminTypingPresenceChannel.on('presence', { event: 'sync' }, () => {
+                const state = adminTypingPresenceChannel.presenceState();
+                const indicator = document.getElementById('admin-typing-indicator');
+                const customerTyping = Object.values(state).flat().some(p => p.role === 'customer' && p.typing);
+                if (indicator) indicator.classList.toggle('hidden', !customerTyping);
+            }).subscribe(async (status) => {
+                if (status === 'SUBSCRIBED') await adminTypingPresenceChannel.track({ role: 'admin', typing: false });
+            });
+        }
+
+        function broadcastAdminTyping(isTyping) {
+            if (adminTypingPresenceChannel) adminTypingPresenceChannel.track({ role: 'admin', typing: isTyping });
+        }
+
+        async function adminLoadMessages() {
+            if(!currentAdminChatBookingId) return;
+            
+            await db.from('order_messages').update({ is_read: true }).eq('booking_id', currentAdminChatBookingId).eq('sender_role', 'customer').eq('is_read', false);
+            fetchAdminOrders(); 
+
+            const { data } = await db.from('order_messages').select('*').eq('booking_id', currentAdminChatBookingId).order('created_at', { ascending: true });
+            const container = document.getElementById('admin-chat-messages');
+            if(!data || data.length === 0) { container.innerHTML = '<p class="text-center text-sm text-gray-400 mt-4">Send a message to Kusy HQ.</p>'; return; }
+            container.innerHTML = data.map(msg => { const isAdmin = msg.sender_role === 'admin'; return `<div class="max-w-[80%] ${isAdmin ? 'self-end bg-terracotta text-white rounded-l-2xl rounded-tr-2xl' : 'self-start bg-white text-gray-800 border border-gray-200 rounded-r-2xl rounded-tl-2xl'} p-3 shadow-sm text-sm">${msg.message}</div>`; }).join('');
+            container.scrollTop = container.scrollHeight;
+        }
+
+        document.getElementById('admin-chat-input').addEventListener('input', () => {
+            broadcastAdminTyping(true);
+            clearTimeout(adminTypingTimeout);
+            adminTypingTimeout = setTimeout(() => broadcastAdminTyping(false), 2000);
+        });
+
+        document.getElementById('admin-chat-form').addEventListener('submit', async (e) => {
+            e.preventDefault(); const input = document.getElementById('admin-chat-input'); const message = input.value.trim(); if (!message || !currentAdminChatBookingId) return;
+            input.value = ''; clearTimeout(adminTypingTimeout); broadcastAdminTyping(false);
+            await db.from('order_messages').insert([{ booking_id: currentAdminChatBookingId, sender_role: 'admin', message: message }]);
+        });
+
+        function viewImage(url) { document.getElementById('enlarged-proof').src = url; document.getElementById('image-modal').classList.remove('opacity-0', 'pointer-events-none'); }
+        function closeImageModal() { document.getElementById('image-modal').classList.add('opacity-0', 'pointer-events-none'); }
+    </script>
+</body>
+</html>
+
